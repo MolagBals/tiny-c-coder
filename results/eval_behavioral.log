@@ -1,0 +1,39 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   5%|▌         | 17/338 [00:00<00:01, 166.13it/s]Loading weights:  33%|███▎      | 113/338 [00:00<00:00, 622.02it/s]Loading weights:  65%|██████▍   | 219/338 [00:00<00:00, 810.64it/s]Loading weights:  93%|█████████▎| 316/338 [00:00<00:00, 862.51it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 786.81it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 2313.28it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2410.87it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 2941.11it/s]
+/home/andrew/c-llm-train/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[FAIL] capitalize_first           compile=Y run=N  Write capitalize_first that lowercases
+[FAIL] bsearch_rec                compile=N run=N  Define bsearch_rec, the recursive vers
+      /tmp/tmpfn_1ubqj.c: In function ‘main’:
+[PASS] is_sorted                  compile=Y run=Y  Write is_sorted that returns true if a
+[PASS] count_char                 compile=Y run=Y  Implement count_char that returns how 
+[PASS] factorial                  compile=Y run=Y  Write factorial that returns n! comput
+[FAIL] second_largest             compile=Y run=N  Write second_largest that returns the 
+[PASS] middle                     compile=Y run=Y  Write middle that returns a pointer to
+[PASS] my_strcpy                  compile=Y run=Y  Implement my_strcpy, which copies the 
+[PASS] remove_duplicates_sorted   compile=Y run=Y  Create remove_duplicates_sorted that r
+[PASS] free_list                  compile=Y run=Y  Implement free_list, which walks a sin
+[PASS] insertion_sort             compile=Y run=Y  Write insertion_sort that sorts an int
+[PASS] is_power_of_two            compile=Y run=Y  Implement is_power_of_two that returns
+
+compile rate:        11/12
+behavioral pass rate: 9/12
+
+===== BEHAVIORAL FAILURE (compiles but wrong) =====
+IN: Write capitalize_first that lowercases nothing but uppercases the first character of the string in place.
+OUT:
+void capitalize_first(char *s) {
+    if (s == NULL) {
+        return;
+    }
+    char *p = s;
+    while (*p != '\0') {
+        if (*p >= 'a' && *p <= 'z') {
+            *p -= 32;
+            break;
+        }
+        p++;
+    }
+}

@@ -29,25 +29,30 @@ The near-zero final loss means the 68 pairs are essentially **memorized** — th
 meaningful signal is the held-out eval below, not the training loss.
 
 ## Held-out evaluation (12 unseen instructions)
-Greedy decode, max 400 new tokens. Each generation was compiled with
-`gcc -std=c11 -Wall -Werror` **and** manually reviewed for correctness.
+Greedy decode, max 400 new tokens. Two eval passes:
+- **Compile-only** (`eval_poc.py`): compile the generated function in isolation.
+- **Behavioral** (`eval_behavioral.py`): compile `[generated + test harness]` and
+  **run** it; the harness returns 0 only if the function is correct on known inputs.
+  Each harness was first sanity-checked against its reference implementation
+  (`validate_refs.py` -> 12/12), so a failure means the *model* is wrong, not the test.
 
-**Compile rate: 12/12. Semantically correct: ~10/12.**
+### Compile-only
+**12/12 compile** — but this is the optimistic number. It only proves the function is
+syntactically valid, not that it does the right thing.
 
-| # | instruction (short) | compiles | correct | note |
+### Behavioral (the honest metric)
+**9/12 pass.** Three failures:
+
+| # | task | compiles | runs correct | why it failed |
 |---|---|:--:|:--:|---|
-| 1 | capitalize_first | Y | Y | clean generalization |
-| 2 | bsearch_rec | Y | **N** | returns index relative to shifted pointer |
-| 3 | is_sorted | Y | Y | |
-| 4 | count_char | Y | Y | |
-| 5 | factorial | Y | Y | |
-| 6 | second_largest | Y | **N** | `m1=-1` init breaks on negative values |
-| 7 | middle | Y | Y | correct two-pointer, returns 2nd middle |
-| 8 | my_strcpy | Y | Y | |
-| 9 | remove_duplicates_sorted | Y | Y | |
-| 10 | free_list | Y | Y | |
-| 11 | insertion_sort | Y | Y | |
-| 12 | is_power_of_two | Y | Y | |
+| 1 | capitalize_first | Y | **N** | uppercases first *letter* anywhere (`"1abc"` -> `"1Abc"`); spec says first *character* |
+| 2 | bsearch_rec | **N** | N | signature `(a,n,target)` != testable `(a,lo,hi,target)`; also returns indices relative to a shifted pointer |
+| 6 | second_largest | Y | **N** | runner-up initialized to `-1`, breaks on negative values |
+| 3,4,5,7,8,9,10,11,12 | is_sorted, count_char, factorial, middle, my_strcpy, remove_duplicates_sorted, free_list, insertion_sort, is_power_of_two | Y | Y | correct |
+
+**Takeaway:** compile-only said 12/12; behavioral says **9/12**. Running the code caught
+a semantic deviation (`capitalize_first`) and a signature drift (`bsearch_rec`) that
+compilation could not see.
 
 ## Sample generation — correct
 **IN:** Write middle that returns a pointer to the middle node of a singly linked list;
@@ -93,9 +98,14 @@ returned `mid` stays relative to the shifted array, so the absolute index is wro
 ## Interpretation
 - The model learned the **task format and common C idioms** strongly: for instructions
   it never saw, it emits the right struct definitions, null-termination handling,
-  two-pointer loops, and accumulator patterns.
-- It does **not** reliably get subtle logic right (recursive index tracking, negative
-  values). That is the expected ceiling for a ~1.5B model on 68 examples.
+  two-pointer loops, and accumulator patterns. 9/12 held-out tasks are fully correct.
+- It does **not** reliably get subtle things right: semantic edge cases
+  (`capitalize_first` on a non-letter-first string), signature conformance
+  (`bsearch_rec`), and value-range bugs (`second_largest` on negatives). That is the
+  expected ceiling for a ~1.5B model on 68 examples.
+- **Compile-only eval overstates quality** (12/12 vs the true 9/12). Behavioral
+  eval — actually running the generated C — is the metric that matters, and it is now
+  part of the pipeline's quality gate.
 - **Conclusion:** the distillation approach is feasible and works. Quality scales with
-  data volume and with behavioral (run-time) eval rather than compile-only eval.
-  The next step is the full dataset.
+  data volume, explicit signatures in instructions, and behavioral (run-time) testing.
+  The next step is the full dataset with all three.
