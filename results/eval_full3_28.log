@@ -1,0 +1,40 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   0%|          | 1/338 [00:00<01:23,  4.03it/s]Loading weights:   1%|          | 4/338 [00:00<00:25, 13.21it/s]Loading weights:  10%|▉         | 33/338 [00:00<00:02, 105.71it/s]Loading weights:  19%|█▉        | 64/338 [00:00<00:01, 166.79it/s]Loading weights:  30%|██▉       | 100/338 [00:00<00:01, 221.82it/s]Loading weights:  40%|███▉      | 135/338 [00:00<00:00, 259.04it/s]Loading weights:  48%|████▊     | 163/338 [00:00<00:00, 265.23it/s]Loading weights:  58%|█████▊    | 195/338 [00:00<00:00, 279.73it/s]Loading weights:  67%|██████▋   | 225/338 [00:01<00:00, 283.46it/s]Loading weights:  76%|███████▌  | 256/338 [00:01<00:00, 285.05it/s]Loading weights:  86%|████████▌ | 291/338 [00:01<00:00, 297.92it/s]Loading weights:  95%|█████████▌| 322/338 [00:01<00:00, 293.11it/s]Loading weights: 100%|██████████| 338/338 [00:01<00:00, 234.73it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 2205.87it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2296.36it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 2882.40it/s]
+/home/andrew/c-llm-train/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[PASS] max_index              compile=Y run=Y
+[PASS] clamp                  compile=Y run=Y
+[PASS] digit_sum              compile=Y run=Y
+[PASS] is_palindrome          compile=Y run=Y
+[PASS] list_middle            compile=Y run=Y
+[FAIL] nth_from_end           compile=Y run=N
+[PASS] merge_sorted_lists     compile=Y run=Y
+[PASS] has_cycle              compile=Y run=Y
+[PASS] bst_contains           compile=Y run=Y
+[PASS] tree_height            compile=Y run=Y
+[PASS] mirror_tree            compile=Y run=Y
+[PASS] count_leaves           compile=Y run=Y
+[FAIL] rotate_array           compile=Y run=N
+[PASS] merge_sorted_arrays    compile=Y run=Y
+[PASS] count_negatives        compile=Y run=Y
+[PASS] count_vowels           compile=Y run=Y
+[PASS] remove_char            compile=Y run=Y
+[FAIL] to_title_case          compile=N run=N
+    /tmp/tmps5mpwu1p.c: In function ‘to_title_case’:
+[FAIL] count_digits           compile=Y run=N
+[FAIL] is_perfect_square      compile=Y run=N
+[PASS] ceil_div               compile=Y run=Y
+[FAIL] highest_set_bit        compile=Y run=N
+[FAIL] reverse_byte           compile=Y run=N
+[PASS] delete_duplicates_sorted_list compile=Y run=Y
+[PASS] palindrome_list        compile=Y run=Y
+[FAIL] is_balanced_tree       compile=N run=N
+    /tmp/tmpwn7fxtqk.c: In function ‘height’:
+[FAIL] tree_diameter          compile=N run=N
+    /tmp/tmpnnn05r3x.c: In function ‘tree_diameter’:
+[PASS] is_valid_parens        compile=Y run=Y
+
+compile rate:         25/28
+behavioral pass rate: 19/28

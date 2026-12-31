@@ -9,10 +9,13 @@ until generic chatter is gone and the only thing it does is `request -> C`.
 
 > **Status: full build complete, model exported.** Behaviorally-gated data generator +
 > train/held-out split, validated end-to-end on an RTX 4070 Laptop (8 GB). Final
-> held-out behavioral eval: **11/12** (compile 12/12) from **304 verified training
-> pairs**, exported to GGUF. (The PoC showed why compiling alone lies: it said 12/12,
-> the behavioral truth was 9/12.)
+> held-out behavioral eval: **11/12** on the original benchmark and **19/28** on the
+> expanded 28-task benchmark (compile 25/28), from **304 verified training pairs**, exported
+> to GGUF. Runs at **~202 decode tok/s** on the RTX 4070 via ik_llama.cpp (CUDA). (The PoC
+> showed why compiling alone lies: it said 12/12, the behavioral truth was 9/12.)
 > Results: [`results/full_build_results.md`](results/full_build_results.md) ·
+> Expanded benchmark + inference engine:
+> [`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md) ·
 > PoC history: [`results/poc_results.md`](results/poc_results.md).
 
 ## Approach: distillation, not pretraining
@@ -46,6 +49,7 @@ is **distillation**:
 │   ├── behaviors_ext.py     # linked-list / tree / stack behaviors
 │   ├── behaviors_ext2.py    # sorting / binary search / more string-math-bit ops
 │   ├── behaviors_ext3.py    # two-pointer / middle / cycle behaviors (fixed the weak spot)
+│   ├── behaviors_eval_ext.py # 16 extra held-out eval behaviors (benchmark 12 -> 28)
 │   ├── build_full.py        # train/eval split -> full_train.jsonl + full_eval.jsonl
 │   ├── run_eval.py          # reusable behavioral eval for any adapter
 │   ├── merge_export.py      # merge LoRA adapter into the base model
@@ -54,7 +58,7 @@ is **distillation**:
 │   ├── poc_pairs.py / poc_pairs2.py / build_dataset.py   # PoC dataset (hand-built)
 │   ├── poc_train.jsonl / poc_eval.jsonl                  # PoC split
 │   ├── full_train.jsonl     # 304 behaviorally-verified training pairs
-│   └── full_eval.jsonl      # 12 held-out eval tasks (instruction + test + reference)
+│   └── full_eval.jsonl      # 28 held-out eval tasks (instruction + test + reference)
 ├── adapter/                 # trained LoRA adapter (v3, the shipped model)
 │   ├── adapter_config.json
 │   └── adapter_model.safetensors
@@ -98,6 +102,11 @@ each run; only the data grew:
 Adding two-pointer / middle / cycle behaviors fixed `list_middle` and `tree_height`.
 The one remaining miss, `nth_from_end`, is a held-out task — training on it would
 contaminate the eval, so it's documented as a known limitation rather than trained away.
+
+Because 12 tasks is noisy, the benchmark was **expanded to 28 held-out tasks**; v3 scores
+**19/28 behavioral (25/28 compile)** there — a lower-variance, more honest number than the
+12-task 11/12. Per-task breakdown + analysis in
+[`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md).
 Generated code + analysis in [`results/full_build_results.md`](results/full_build_results.md).
 
 ## Reproduce
@@ -127,7 +136,10 @@ The trainer targets **transformers 5.x** (`Trainer(processing_class=...)`, not `
 ## Using the model
 
 **GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-q4_k_m.gguf`
-(~934 MB) or `tiny-c-coder-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. Verified:
+(~934 MB) or `tiny-c-coder-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. On an RTX 4070
+Laptop, **ik_llama.cpp (CUDA) decodes at ~202 tok/s** (~4.8x a CPU llama.cpp build) — see
+[`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md).
+Verified:
 
 ```bash
 llama-cli -m tiny-c-coder-q4_k_m.gguf --jinja \
@@ -155,7 +167,8 @@ model = PeftModel.from_pretrained(base, "adapter")
 ## Honest limitations
 
 - **Format != correctness.** Compiling overstates quality every time we've measured
-  it. Only the behavioral (run) number is trusted — currently **11/12** held-out.
+  it. Only the behavioral (run) number is trusted — currently **11/12** on the original
+  benchmark and **19/28** on the expanded one.
 - **One known miss.** `nth_from_end` (a held-out two-pointer task) is generated as a
   confused kth-from-start/two-pointer hybrid that dereferences NULL at `n == 0`. It's
   left as-is because training on a held-out task would defeat the eval.
@@ -166,8 +179,10 @@ model = PeftModel.from_pretrained(base, "adapter")
 
 ## Next steps (if pushing further)
 
-- More behaviorally-gated breadth (the gate keeps the data honest while scaling).
-- A larger held-out benchmark for a lower-variance number (12 tasks is noisy at ±1).
+- More behaviorally-gated breadth (the gate keeps the data honest while scaling) — the
+  expanded benchmark shows the current gap is generalization to re-skinned variants.
+- ~~A larger held-out benchmark~~ — done: 12 -> 28 tasks (see
+  [`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md)).
 - Higher LoRA rank / longer training, or a 3B base within the 8 GB budget.
 
 ---

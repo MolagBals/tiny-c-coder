@@ -15,9 +15,10 @@ from build_data import BEHAVIORS, INSTR_TEMPLATES, verify
 from behaviors_ext import BEHAVIORS as BEHAVIORS_EXT
 from behaviors_ext2 import BEHAVIORS as BEHAVIORS_EXT2
 from behaviors_ext3 import BEHAVIORS as BEHAVIORS_EXT3
+from behaviors_eval_ext import BEHAVIORS as BEHAVIORS_EVAL_EXT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-POOL = BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3
+POOL = BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3 + BEHAVIORS_EVAL_EXT
 
 # Fixed held-out behavioral benchmark — these functions are NEVER trained on.
 # Spread across families so the eval probes generalization within each family.
@@ -25,6 +26,13 @@ EVAL_FNS = {
     "list_middle", "nth_from_end", "merge_sorted_lists", "has_cycle",
     "bst_contains", "tree_height", "mirror_tree", "count_leaves",
     "digit_sum", "clamp", "is_palindrome", "max_index",
+    # expanded benchmark: 16 more held-out tasks
+    "rotate_array", "merge_sorted_arrays", "count_negatives",
+    "count_vowels", "remove_char", "to_title_case",
+    "count_digits", "is_perfect_square", "ceil_div",
+    "highest_set_bit", "reverse_byte",
+    "delete_duplicates_sorted_list", "palindrome_list",
+    "is_balanced_tree", "tree_diameter", "is_valid_parens",
 }
 
 
