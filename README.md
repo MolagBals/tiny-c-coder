@@ -7,11 +7,12 @@ You describe a function in plain but precise English; the model emits a clean,
 compiling C implementation. It is not a general assistant — it has been fine-tuned
 until generic chatter is gone and the only thing it does is `request -> C`.
 
-> **Status: full-build pipeline running.** A behaviorally-gated data generator +
-> train/held-out split, validated end-to-end on an RTX 4070 Laptop (8 GB). Latest
-> held-out behavioral eval: **10/12** from 144 verified training pairs. (The PoC
-> showed why compiling alone lies: it said 12/12, the behavioral truth was 9/12.)
-> Current: [`results/full_build_results.md`](results/full_build_results.md) ·
+> **Status: full build complete, model exported.** Behaviorally-gated data generator +
+> train/held-out split, validated end-to-end on an RTX 4070 Laptop (8 GB). Final
+> held-out behavioral eval: **11/12** (compile 12/12) from **304 verified training
+> pairs**, exported to GGUF. (The PoC showed why compiling alone lies: it said 12/12,
+> the behavioral truth was 9/12.)
+> Results: [`results/full_build_results.md`](results/full_build_results.md) ·
 > PoC history: [`results/poc_results.md`](results/poc_results.md).
 
 ## Approach: distillation, not pretraining
@@ -26,6 +27,7 @@ is **distillation**:
 3. **Train:** **QLoRA** (4-bit NF4 base + LoRA r=16) so the whole thing fits in 8 GB VRAM.
 4. **Eval:** a fixed set of held-out behaviors the model never trains on — generated C
    is compiled **and run** against a per-task test harness. Compilation alone is not trusted.
+5. **Export:** merge the adapter into the base and convert to **GGUF** for local inference.
 
 ## Repo layout
 
@@ -39,25 +41,30 @@ is **distillation**:
 ├── validate_refs.py         # sanity: every PoC test passes against its reference
 ├── setup/
 │   └── c-llm-train-setup.sh # builds the uv/py3.12 env + downloads the base model
-├── datagen/                 # behaviorally-gated data generator (full-build pipeline)
+├── datagen/                 # behaviorally-gated data generator + export pipeline
 │   ├── build_data.py        # base behavior pool + compile/run verify gate
 │   ├── behaviors_ext.py     # linked-list / tree / stack behaviors
+│   ├── behaviors_ext2.py    # sorting / binary search / more string-math-bit ops
+│   ├── behaviors_ext3.py    # two-pointer / middle / cycle behaviors (fixed the weak spot)
 │   ├── build_full.py        # train/eval split -> full_train.jsonl + full_eval.jsonl
-│   └── run_eval.py          # reusable behavioral eval for any adapter
+│   ├── run_eval.py          # reusable behavioral eval for any adapter
+│   ├── merge_export.py      # merge LoRA adapter into the base model
+│   └── export_gguf.sh       # merge -> convert to GGUF -> quantize (Q4_K_M)
 ├── data/
 │   ├── poc_pairs.py / poc_pairs2.py / build_dataset.py   # PoC dataset (hand-built)
 │   ├── poc_train.jsonl / poc_eval.jsonl                  # PoC split
-│   ├── full_train.jsonl     # 144 behaviorally-verified training pairs
+│   ├── full_train.jsonl     # 304 behaviorally-verified training pairs
 │   └── full_eval.jsonl      # 12 held-out eval tasks (instruction + test + reference)
-├── adapter/                 # PoC LoRA adapter (9/12); final model exported at the end
+├── adapter/                 # trained LoRA adapter (v3, the shipped model)
 │   ├── adapter_config.json
 │   └── adapter_model.safetensors
 └── results/
     ├── poc_results.md               # PoC: loss curve, eval tables, samples
-    ├── full_build_results.md        # full-build v1: 10/12 + failure analysis
+    ├── full_build_results.md        # full build: progression v1->v3, 11/12, export
     ├── eval_generations.jsonl / eval_poc.log
     ├── eval_behavioral_generations.jsonl / eval_behavioral.log
-    └── full_eval_generations.jsonl
+    ├── full_eval_generations.jsonl          # v1 generations
+    └── full3_eval_generations.jsonl / eval_full3.log   # v3 generations
 ```
 
 ## Results (PoC) — why compiling lies
@@ -74,26 +81,24 @@ uppercases the first *letter* instead of the first *character*; `bsearch_rec` dr
 to a non-testable signature; `second_largest` breaks on negatives. Full breakdown in
 [`results/poc_results.md`](results/poc_results.md).
 
-## Full build (v1) — behaviorally-gated dataset
+## Full build — behaviorally-gated dataset (final: v3)
 
 The scaled pipeline generates pairs from a hand-written behavior pool where **every
 pair is gated by compiling AND running its test harness against the reference** before
-it enters training (this auto-rejected a real bug in my own reference during
-generation). A fixed set of 12 behaviors is held out as a benchmark.
+it enters training (this auto-rejected real bugs in my own references during
+generation). A fixed set of 12 behaviors is held out as a benchmark. Same QLoRA config
+each run; only the data grew:
 
-| Metric | Value |
-|---|---|
-| Verified training pairs | 144 (36 behaviors x 4 phrasings) |
-| Held-out eval tasks | 12 (never trained) |
-| Training | QLoRA r=16, 12 epochs, ~289 s |
-| Compile rate (held-out) | 11/12 |
-| **Behavioral pass rate (held-out)** | **10/12** |
+| run | train pairs | compile (held-out) | **behavioral (held-out)** |
+|---|---|---|---|
+| v1 | 144 | 11/12 | 10/12 |
+| v2 | 260 | 12/12 | 10/12 |
+| **v3** | **304** | **12/12** | **11/12** |
 
-The two misses are specific and fixable: `nth_from_end` gets a two-pointer boundary
-wrong (`while (q != NULL)` runs the cursor off the end at `n == 0`), and
-`tree_height` hallucinates a non-standard `max()` instead of the ternary. More
-verified breadth targets exactly these. Generated code + analysis in
-[`results/full_build_results.md`](results/full_build_results.md).
+Adding two-pointer / middle / cycle behaviors fixed `list_middle` and `tree_height`.
+The one remaining miss, `nth_from_end`, is a held-out task — training on it would
+contaminate the eval, so it's documented as a known limitation rather than trained away.
+Generated code + analysis in [`results/full_build_results.md`](results/full_build_results.md).
 
 ## Reproduce
 
@@ -103,24 +108,34 @@ Requires a CUDA GPU (tested on RTX 4070 Laptop, 8 GB) and [`uv`](https://github.
 # 1. Build env (uv venv py3.12 + torch/transformers/peft/bitsandbytes + base model)
 bash setup/c-llm-train-setup.sh            # -> ~/c-llm-train
 
-# 2a. PoC dataset (hand-built)
-python3 data/build_dataset.py
-python3 validate_refs.py                   # expect 12/12
-
-# 2b. Full behaviorally-gated dataset (run from datagen/, needs gcc)
-cd datagen && python3 build_full.py        # -> full_train.jsonl + full_eval.jsonl
+# 2. Full behaviorally-gated dataset (run from datagen/, needs gcc)
+cd datagen && python3 build_full.py        # -> full_train.jsonl (304) + full_eval.jsonl (12)
 
 # 3. Train (run from the project root that contains models/ and data/)
-venv/bin/python train_qlora.py --data full_train.jsonl --out out/full-lora \
+venv/bin/python train_qlora.py --data full_train.jsonl --out out/full3-lora \
     --epochs 12 --batch 2 --accum 4 --lr 2e-4 --r 16
 
 # 4. Behavioral eval on the held-out benchmark
-venv/bin/python datagen/run_eval.py --adapter out/full-lora
+venv/bin/python datagen/run_eval.py --adapter out/full3-lora
+
+# 5. Export to GGUF (merge -> convert -> quantize)
+bash datagen/export_gguf.sh                # -> tiny-c-coder-f16.gguf + tiny-c-coder-q4_k_m.gguf
 ```
 
 The trainer targets **transformers 5.x** (`Trainer(processing_class=...)`, not `tokenizer=`).
 
-## Using the trained adapter
+## Using the model
+
+**GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-q4_k_m.gguf`
+(~934 MB) or `tiny-c-coder-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. Verified:
+
+```bash
+llama-cli -m tiny-c-coder-q4_k_m.gguf --jinja \
+  -p "Write a C function with signature int max_index(const int *a, int n) that returns the index of the maximum element." \
+  -n 220 --temp 0
+```
+
+**LoRA adapter (this repo's `adapter/`, the v3 model):**
 
 ```python
 import torch
@@ -134,26 +149,26 @@ base = AutoModelForCausalLM.from_pretrained(
         load_in_4bit=True, bnb_4bit_quant_type="nf4",
         bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True),
     device_map="cuda")
-model = PeftModel.from_pretrained(base, "adapter")   # this repo's adapter/
+model = PeftModel.from_pretrained(base, "adapter")
 ```
 
 ## Honest limitations
 
 - **Format != correctness.** Compiling overstates quality every time we've measured
-  it. Only the behavioral (run) number is trusted — currently 10/12 held-out.
-- **Scaling in progress.** 144 verified pairs already generalize to 10/12; more
-  behaviorally-gated breadth is the main lever to push higher.
+  it. Only the behavioral (run) number is trusted — currently **11/12** held-out.
+- **One known miss.** `nth_from_end` (a held-out two-pointer task) is generated as a
+  confused kth-from-start/two-pointer hybrid that dereferences NULL at `n == 0`. It's
+  left as-is because training on a held-out task would defeat the eval.
 - **Signature discipline.** Instructions pin an exact signature so outputs are
   testable and the model doesn't drift (the PoC's `bsearch_rec` failure).
 - **Specialization cost.** Fine-tuned to only emit C; it will not chat or do anything
   else, by design.
 
-## Next steps
+## Next steps (if pushing further)
 
-- Expand the behavior pool (sorting, more string/math/bit/list/tree ops); every pair
-  passes the same compile+run gate.
-- Retrain + re-measure on the fixed held-out benchmark; push the behavioral number up.
-- Export the best model to GGUF for local inference.
+- More behaviorally-gated breadth (the gate keeps the data honest while scaling).
+- A larger held-out benchmark for a lower-variance number (12 tasks is noisy at ±1).
+- Higher LoRA rank / longer training, or a 3B base within the 8 GB budget.
 
 ---
 Experimental project. Base model (c) Qwen team — `Qwen2.5-Coder-1.5B-Instruct`.

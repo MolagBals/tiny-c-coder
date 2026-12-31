@@ -13,9 +13,11 @@ import os
 
 from build_data import BEHAVIORS, INSTR_TEMPLATES, verify
 from behaviors_ext import BEHAVIORS as BEHAVIORS_EXT
+from behaviors_ext2 import BEHAVIORS as BEHAVIORS_EXT2
+from behaviors_ext3 import BEHAVIORS as BEHAVIORS_EXT3
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-POOL = BEHAVIORS + BEHAVIORS_EXT
+POOL = BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3
 
 # Fixed held-out behavioral benchmark — these functions are NEVER trained on.
 # Spread across families so the eval probes generalization within each family.

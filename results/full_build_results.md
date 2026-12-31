@@ -1,112 +1,94 @@
-# Full-Build Results (behaviorally-gated dataset, v1)
+# Full-Build Results (behaviorally-gated dataset)
 
-This is the first run of the **scaled pipeline**: a behaviorally-gated data
-generator, a clean train/held-out split, and an honest eval that *runs* the
-generated C instead of just compiling it.
+The scaled pipeline: a behaviorally-gated data generator, a train/held-out split,
+and an eval that **runs** the generated C against test harnesses. Compiling alone
+is not trusted — it has overstated quality every time we've measured it.
 
 ## Pipeline
 
 ```
 behaviors (hand-written C impl + test harness + explicit signature)
-        │
-        ├─ TRAIN behaviors ──> 4 instruction phrasings each ──> compile + RUN gate ──> full_train.jsonl
-        │                        (only pairs whose test passes the reference survive)
-        └─ EVAL behaviors ───> sanity-check test vs reference ──> full_eval.jsonl (held out, never trained)
+        |
+        +-- TRAIN behaviors --> 4 instruction phrasings each --> compile + RUN gate --> full_train.jsonl
+        |                        (only pairs whose test passes the reference survive)
+        +-- EVAL behaviors ----> sanity-check test vs reference --> full_eval.jsonl (held out, never trained)
 ```
 
-Every training pair is gated twice: it must **compile** (`gcc -std=c11 -Wall
--Werror`) and its **test harness must pass against the reference implementation**
-(compile + run, exit 0). A behavior whose code and test disagree is rejected
-automatically — this caught a real bug in my own reference `nth_from_end` during
-generation, before it could enter the data.
+Every training pair is gated twice: it must **compile** (`gcc -std=c11 -Wall -Werror`)
+and its **test harness must pass against the reference** (compile + run, exit 0). A
+behavior whose code and test disagree is rejected automatically — this caught real
+bugs in my own references during generation before they could enter the data.
 
-## Dataset
+## Dataset (final)
 
 | | count |
 |---|---|
-| Total behaviors (hand-written, tested) | 48 |
+| Total behaviors (hand-written, tested) | 88 |
+| Families | array, string, math, bit, linked_list, tree, stack, queue |
 | Held-out eval behaviors (fixed benchmark) | 12 |
-| Train behaviors | 36 |
+| Train behaviors | 76 |
 | Instruction phrasings per behavior | 4 |
-| **Verified training pairs** | **144** |
-| Families covered | array, string, math, bit, linked_list, tree, stack |
+| **Verified training pairs** | **304** |
 
 The 12 eval functions (`list_middle`, `nth_from_end`, `merge_sorted_lists`,
 `has_cycle`, `bst_contains`, `tree_height`, `mirror_tree`, `count_leaves`,
-`digit_sum`, `clamp`, `is_palindrome`, `max_index`) are **never** in training — the
-model saw *related* tasks in the same families, so this measures generalization
-within a family, not memorization.
+`digit_sum`, `clamp`, `is_palindrome`, `max_index`) are **never** in training; the
+model saw related tasks in the same families, so this measures generalization within
+a family, not memorization.
 
-## Training
+## Training progression
 
-- QLoRA: base `Qwen2.5-Coder-1.5B-Instruct` 4-bit NF4, LoRA r=16 / alpha=32.
-- epochs 12 · batch 2 · grad accum 4 (effective 8) · lr 2e-4 · bf16.
-- Runtime **289 s**, avg train loss **0.0082** (the 144 pairs are essentially
-  memorized — the meaningful signal is the held-out eval below).
+Same QLoRA config each run (base Qwen2.5-Coder-1.5B-Instruct 4-bit NF4, LoRA
+r=16 / alpha=32, 12 epochs, batch 2 x grad-accum 4, lr 2e-4, bf16). Only the data grew:
 
-## Held-out behavioral eval (`run_eval.py`)
+| run | train pairs | compile (held-out) | **behavioral (held-out)** | misses |
+|---|---|---|---|---|
+| v1 | 144 | 11/12 | 10/12 | nth_from_end, tree_height |
+| v2 | 260 | 12/12 | 10/12 | list_middle, nth_from_end |
+| **v3** | **304** | **12/12** | **11/12** | nth_from_end |
 
-Greedy decode, then compile `[generated + test harness]` and **run** it.
+Adding two-pointer / middle / cycle behaviors (`delete_middle_node`,
+`happy_number`, `pair_sum_sorted`, `kth_from_start`) fixed `list_middle` and
+`tree_height`. `nth_from_end` is the one remaining miss.
 
-**Compile rate: 11/12. Behavioral pass rate: 10/12.**
+## Held-out behavioral eval (v3)
 
-| task | compiles | runs correct | note |
-|---|:--:|:--:|---|
-| max_index | Y | Y | |
-| clamp | Y | Y | |
-| digit_sum | Y | Y | |
-| is_palindrome | Y | Y | |
-| list_middle | Y | Y | |
-| **nth_from_end** | Y | **N** | boundary bug (see below) |
-| merge_sorted_lists | Y | Y | |
-| has_cycle | Y | Y | |
-| bst_contains | Y | Y | |
-| **tree_height** | **N** | N | used non-standard `max()` (see below) |
-| mirror_tree | Y | Y | |
-| count_leaves | Y | Y | |
+Greedy decode, compile `[generated + test harness]`, then **run** it.
 
-## The two failures (and why they're useful)
+**Compile rate: 12/12. Behavioral pass rate: 11/12.**
 
-**1. `nth_from_end` — compiles, wrong at the boundary.** The model emitted:
+Passes: `max_index`, `clamp`, `digit_sum`, `is_palindrome`, `list_middle`,
+`merge_sorted_lists`, `has_cycle`, `bst_contains`, `tree_height`, `mirror_tree`,
+`count_leaves`. Miss: **`nth_from_end`**.
 
-```c
-while (q != NULL) {      // <-- should be while (q->next != NULL)
-    p = p->next;
-    q = q->next;
-}
-return p->val;           // p is NULL when n == 0 -> crash
-```
+## The remaining failure: nth_from_end
 
-It knows the two-pointer pattern but got the edge condition wrong: with `n == 0`
-the two pointers advance in lockstep and `p` runs off the end. Notably this is the
-*exact* bug my own reference had before the gate caught it — the model generalized
-the pattern but not the boundary.
-
-**2. `tree_height` — doesn't compile.** The model wrote:
+The model produced a *confused hybrid* — it advances a pointer by `n` like
+`kth_from_start`, then runs a mangled two-pointer loop and dereferences NULL at
+`n == 0`:
 
 ```c
-return 1 + max(tree_height(root->left), tree_height(root->right));
+struct Node *p = head;
+while (n > 0) { if (p == NULL) return -1; p = p->next; n--; }  // kth-from-start prefix
+...
+while (p != NULL) { p = p->next; q = q->next; }                 // wrong gap logic
+return q->val;                                                  // q is NULL at n==0
 ```
 
-`max()` is not a standard C function (no declaration), so it fails with
-`implicit declaration of function 'max'`. The correct form is the ternary
-`1 + (a > b ? a : b)`. This is a common hallucination of a built-in that doesn't
-exist in C.
+The correct form advances `q` by `n` first, then steps both pointers until
+`q->next == NULL`. Because `nth_from_end` is a **held-out** task, adding it to
+training would contaminate the eval, so it is documented here as a known limitation
+rather than trained away.
 
-## Interpretation
+## Exported model
 
-- **10/12 behavioral accuracy on unseen tasks from 144 pairs** is a real, honest
-  result — the model generalizes C idioms within the families it was trained on.
-- The failures are **specific and fixable**, not random: a boundary-condition slip
-  and a non-standard-function hallucination. Both are the kind of thing more
-  diverse, correctly-gated training data directly targets.
-- This confirms the scaling hypothesis: **more verified breadth should push the
-  behavioral number up**, and the behavioral gate is what keeps the data honest
-  while we scale.
+The v3 adapter is merged into the base and exported to GGUF for local inference
+(`datagen/merge_export.py` + `datagen/export_gguf.sh`):
 
-## Next steps
+| file | size | note |
+|---|---|---|
+| `tiny-c-coder-f16.gguf` | ~2.9 GB | no quantization loss |
+| `tiny-c-coder-q4_k_m.gguf` | ~934 MB | portable; verified to generate correct C |
 
-- Expand the behavior pool (sorting algorithms, more string/math/bit/list/tree ops)
-  to raise breadth; every new pair passes the same compile+run gate.
-- Retrain and re-measure on the fixed held-out benchmark.
-- Export the best model to GGUF for local inference.
+The Q4_K_M GGUF was smoke-tested with `llama-cli` and emits correct C — e.g.
+`max_index` was reproduced exactly (greedy, ~42 tok/s on an RTX 4070 Laptop).
