@@ -16,9 +16,10 @@ from behaviors_ext import BEHAVIORS as BEHAVIORS_EXT
 from behaviors_ext2 import BEHAVIORS as BEHAVIORS_EXT2
 from behaviors_ext3 import BEHAVIORS as BEHAVIORS_EXT3
 from behaviors_eval_ext import BEHAVIORS as BEHAVIORS_EVAL_EXT
+from behaviors_robust import BEHAVIORS as BEHAVIORS_ROBUST
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-POOL = BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3 + BEHAVIORS_EVAL_EXT
+POOL = BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3 + BEHAVIORS_EVAL_EXT + BEHAVIORS_ROBUST
 
 # Fixed held-out behavioral benchmark — these functions are NEVER trained on.
 # Spread across families so the eval probes generalization within each family.

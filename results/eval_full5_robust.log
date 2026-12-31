@@ -1,0 +1,30 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   5%|▍         | 16/338 [00:00<00:02, 157.89it/s]Loading weights:  33%|███▎      | 113/338 [00:00<00:00, 624.44it/s]Loading weights:  64%|██████▍   | 217/338 [00:00<00:00, 810.70it/s]Loading weights:  93%|█████████▎| 316/338 [00:00<00:00, 877.20it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 798.63it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 2410.52it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2506.68it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 2711.58it/s]
+/home/andrew/c-llm-train/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[PASS] safe_add_size          compile=Y run=Y
+[PASS] zero_bytes             compile=Y run=Y
+[PASS] dup_bytes              compile=Y run=Y
+[PASS] slice_copy             compile=Y run=Y
+[PASS] cstr_len_bounded       compile=Y run=Y
+[PASS] parse_u32_strict       compile=Y run=Y
+[PASS] ends_with              compile=Y run=Y
+[PASS] swap_ints              compile=Y run=Y
+[PASS] find_int               compile=Y run=Y
+[PASS] dedup_sorted           compile=Y run=Y
+[PASS] rotr32                 compile=Y run=Y
+[PASS] is_pow2_u64            compile=Y run=Y
+[PASS] pack_be32              compile=Y run=Y
+[PASS] vec_push               compile=Y run=Y
+[PASS] vec_free               compile=Y run=Y
+[PASS] step_parser            compile=Y run=Y
+[FAIL] saturating_sub_int     compile=N run=N
+    /tmp/tmpx865byrd.c: In function ‘saturating_sub_int’:
+[PASS] binary_search_u32      compile=Y run=Y
+[PASS] cmp_bytes_ct           compile=Y run=Y
+[PASS] ring_init              compile=Y run=Y
+
+compile rate:         19/20
+behavioral pass rate: 19/20

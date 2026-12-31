@@ -18,7 +18,7 @@ from behaviors_ext import BEHAVIORS as BEHAVIORS_EXT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PRELUDE = ("#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n"
-           "#include <stdbool.h>\n#include <stdint.h>\n")
+           "#include <stdbool.h>\n#include <stdint.h>\n#include <limits.h>\n")
 CC = os.environ.get("CC", "gcc")
 
 # Instruction phrasings; {sig}, {desc}, {fn} are filled per behavior.

@@ -1,0 +1,41 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   4%|▍         | 15/338 [00:00<00:02, 149.80it/s]Loading weights:  33%|███▎      | 111/338 [00:00<00:00, 621.49it/s]Loading weights:  61%|██████    | 207/338 [00:00<00:00, 773.42it/s]Loading weights:  88%|████████▊ | 297/338 [00:00<00:00, 822.06it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 766.11it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 2309.09it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2225.54it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 2702.76it/s]
+/home/andrew/c-llm-train/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[PASS] max_index              compile=Y run=Y
+[PASS] clamp                  compile=Y run=Y
+[PASS] digit_sum              compile=Y run=Y
+[PASS] is_palindrome          compile=Y run=Y
+[PASS] list_middle            compile=Y run=Y
+[FAIL] nth_from_end           compile=Y run=N
+[PASS] merge_sorted_lists     compile=Y run=Y
+[PASS] has_cycle              compile=Y run=Y
+[PASS] bst_contains           compile=Y run=Y
+[FAIL] tree_height            compile=N run=N
+    /tmp/tmphhkgdg4c.c: In function ‘tree_height’:
+[PASS] mirror_tree            compile=Y run=Y
+[PASS] count_leaves           compile=Y run=Y
+[FAIL] rotate_array           compile=N run=N
+    /tmp/tmp_9mbreib.c: In function ‘rotate_array’:
+[PASS] merge_sorted_arrays    compile=Y run=Y
+[PASS] count_negatives        compile=Y run=Y
+[PASS] count_vowels           compile=Y run=Y
+[PASS] remove_char            compile=Y run=Y
+[FAIL] to_title_case          compile=Y run=N
+[FAIL] count_digits           compile=Y run=N
+[FAIL] is_perfect_square      compile=Y run=N
+[PASS] ceil_div               compile=Y run=Y
+[FAIL] highest_set_bit        compile=Y run=N
+[FAIL] reverse_byte           compile=Y run=N
+[PASS] delete_duplicates_sorted_list compile=Y run=Y
+[FAIL] palindrome_list        compile=Y run=N
+[FAIL] is_balanced_tree       compile=N run=N
+    /tmp/tmpf9lzvwiy.c: In function ‘height’:
+[FAIL] tree_diameter          compile=N run=N
+    /tmp/tmpu8sj3b8_.c: In function ‘height’:
+[PASS] is_valid_parens        compile=Y run=Y
+
+compile rate:         24/28
+behavioral pass rate: 17/28

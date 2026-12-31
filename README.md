@@ -7,15 +7,15 @@ You describe a function in plain but precise English; the model emits a clean,
 compiling C implementation. It is not a general assistant — it has been fine-tuned
 until generic chatter is gone and the only thing it does is `request -> C`.
 
-> **Status: full build complete, model exported.** Behaviorally-gated data generator +
-> train/held-out split, validated end-to-end on an RTX 4070 Laptop (8 GB). Final
-> held-out behavioral eval: **11/12** on the original benchmark and **19/28** on the
-> expanded 28-task benchmark (compile 25/28), from **304 verified training pairs**, exported
-> to GGUF. Runs at **~202 decode tok/s** on the RTX 4070 via ik_llama.cpp (CUDA). (The PoC
-> showed why compiling alone lies: it said 12/12, the behavioral truth was 9/12.)
-> Results: [`results/full_build_results.md`](results/full_build_results.md) ·
-> Expanded benchmark + inference engine:
-> [`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md) ·
+> **Status: v4 — robust/defensive-C release, model exported.** Folds 20 hand-written
+> robust-C behaviors (NULL-pointer guards, overflow checked *before* the operation, no
+> post-hoc UB, no invented features) into the behaviorally-gated pool and retrains at
+> **LoRA r=32**. Validated end-to-end on an RTX 4070 Laptop (8 GB). **Robust-pattern
+> benchmark: 19/20**; original 28-task held-out benchmark: **17/28** (compile 24/28), from
+> **384 verified training pairs**, exported to GGUF. Runs at **~183 decode tok/s** on the
+> RTX 4070 via ik_llama.cpp (CUDA).
+> Results: [`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md) ·
+> v1→v3 progression: [`results/full_build_results.md`](results/full_build_results.md) ·
 > PoC history: [`results/poc_results.md`](results/poc_results.md).
 
 ## Approach: distillation, not pretraining
@@ -51,6 +51,7 @@ is **distillation**:
 │   ├── behaviors_ext.py     # linked-list / tree / stack behaviors
 │   ├── behaviors_ext2.py    # sorting / binary search / more string-math-bit ops
 │   ├── behaviors_ext3.py    # two-pointer / middle / cycle behaviors (fixed the weak spot)
+│   ├── behaviors_robust.py  # 20 robust/defensive-C behaviors (NULL guards, overflow-safe)
 │   ├── behaviors_eval_ext.py # 16 extra held-out eval behaviors (benchmark 12 -> 28)
 │   ├── build_full.py        # train/eval split -> full_train.jsonl + full_eval.jsonl
 │   ├── run_eval.py          # reusable behavioral eval for any adapter
@@ -59,11 +60,9 @@ is **distillation**:
 ├── data/
 │   ├── poc_pairs.py / poc_pairs2.py / build_dataset.py   # PoC dataset (hand-built)
 │   ├── poc_train.jsonl / poc_eval.jsonl                  # PoC split
-│   ├── full_train.jsonl     # 304 behaviorally-verified training pairs
-│   └── full_eval.jsonl      # 28 held-out eval tasks (instruction + test + reference)
-├── adapter/                 # trained LoRA adapter (v3, the shipped model)
-│   ├── adapter_config.json
-│   └── adapter_model.safetensors
+│   ├── full_train.jsonl     # 384 behaviorally-verified training pairs (v4)
+│   ├── full_eval.jsonl      # 28 held-out eval tasks (instruction + test + reference)
+│   └── robust_eval.jsonl    # the 20 robust-C behaviors as an eval set (v4 addition)
 └── results/
     ├── poc_results.md               # PoC: loss curve, eval tables, samples
     ├── full_build_results.md        # full build: progression v1->v3, 11/12, export
@@ -111,6 +110,24 @@ Because 12 tasks is noisy, the benchmark was **expanded to 28 held-out tasks**; 
 [`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md).
 Generated code + analysis in [`results/full_build_results.md`](results/full_build_results.md).
 
+### v4 — robust/defensive C (the hardening pass)
+
+A batch of 20 robust-C behaviors (NULL-pointer guards, overflow checked *before* the
+operation, no post-hoc UB, no invented features) was added to the gated pool:
+**304 -> 384 pairs**, LoRA rank **r=16 -> r=32** so the model holds the original families
+and the new ones. The compile+run gate caught 5 bugs in the new references before training.
+
+| benchmark | v4 result |
+|---|---|
+| **Robust-pattern (the 20 new behaviors)** | **19/20** (only `saturating_sub_int` missed) |
+| Original 28-task held-out | 17/28 (compile 24/28) |
+
+The model now reliably writes NULL-guarded, overflow-safe C. Two original-family held-out
+tasks regressed vs v3 (`tree_height` reverts to `fmax()`, `palindrome_list` has a comparison
+bug); `list_middle` and `remove_char` were recovered by r=32. Net: a capability gain (robust-C
+skill v3 lacked entirely) at a 2-task cost. Details in
+[`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md).
+
 ## Reproduce
 
 Requires a CUDA GPU (tested on RTX 4070 Laptop, 8 GB) and [`uv`](https://github.com/astral-sh/uv).
@@ -120,14 +137,15 @@ Requires a CUDA GPU (tested on RTX 4070 Laptop, 8 GB) and [`uv`](https://github.
 bash setup/c-llm-train-setup.sh            # -> ~/c-llm-train
 
 # 2. Full behaviorally-gated dataset (run from datagen/, needs gcc)
-cd datagen && python3 build_full.py        # -> full_train.jsonl (304) + full_eval.jsonl (12)
+cd datagen && python3 build_full.py        # -> full_train.jsonl (384) + full_eval.jsonl (28)
 
 # 3. Train (run from the project root that contains models/ and data/)
-venv/bin/python train_qlora.py --data full_train.jsonl --out out/full3-lora \
-    --epochs 12 --batch 2 --accum 4 --lr 2e-4 --r 16
+venv/bin/python train_qlora.py --data full_train.jsonl --out out/full5-lora \
+    --epochs 4 --batch 1 --accum 16 --lr 2e-4 --r 32
 
-# 4. Behavioral eval on the held-out benchmark
-venv/bin/python datagen/run_eval.py --adapter out/full3-lora
+# 4. Behavioral eval on the held-out benchmark (+ the robust set)
+venv/bin/python datagen/run_eval.py --adapter out/full5-lora --eval datagen/full_eval.jsonl
+venv/bin/python datagen/run_eval.py --adapter out/full5-lora --eval datagen/robust_eval.jsonl
 
 # 5. Export to GGUF (merge -> convert -> quantize)
 bash datagen/export_gguf.sh                # -> tiny-c-coder-f16.gguf + tiny-c-coder-q4_k_m.gguf
@@ -151,10 +169,10 @@ terminal REPL (`>>>` prompt, `/bye` to quit, `/clear` to reset). The terminal ch
 default since the model is code-only; `--web` opens the browser UI instead. `--port`,
 `--ctx`, `--model` and `--engine-bin` override the defaults.
 
-**GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-q4_k_m.gguf`
-(~934 MB) or `tiny-c-coder-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. On an RTX 4070
-Laptop, **ik_llama.cpp (CUDA) decodes at ~202 tok/s** (~4.8x a CPU llama.cpp build) — see
-[`results/expanded_benchmark_and_inference.md`](results/expanded_benchmark_and_inference.md).
+**GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-v4-q4_k_m.gguf`
+(~940 MB) or `tiny-c-coder-v5-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. On an RTX 4070
+Laptop, **ik_llama.cpp (CUDA) decodes at ~183 tok/s** — see
+[`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md).
 Verified:
 
 ```bash
@@ -163,7 +181,9 @@ llama-cli -m tiny-c-coder-q4_k_m.gguf --jinja \
   -n 220 --temp 0
 ```
 
-**LoRA adapter (this repo's `adapter/`, the v3 model):**
+**LoRA adapter:** the v4 adapter (~148 MB, r=32) exceeds GitHub's 100 MB per-file limit, so
+it isn't bundled here — regenerate it with the train command above, or pull the merged GGUF
+from the v4 release. To load any adapter on top of the 4-bit base:
 
 ```python
 import torch
@@ -177,17 +197,18 @@ base = AutoModelForCausalLM.from_pretrained(
         load_in_4bit=True, bnb_4bit_quant_type="nf4",
         bnb_4bit_compute_dtype=torch.bfloat16, bnb_4bit_use_double_quant=True),
     device_map="cuda")
-model = PeftModel.from_pretrained(base, "adapter")
+model = PeftModel.from_pretrained(base, "out/full5-lora")
 ```
 
 ## Honest limitations
 
 - **Format != correctness.** Compiling overstates quality every time we've measured
-  it. Only the behavioral (run) number is trusted — currently **11/12** on the original
-  benchmark and **19/28** on the expanded one.
-- **One known miss.** `nth_from_end` (a held-out two-pointer task) is generated as a
-  confused kth-from-start/two-pointer hybrid that dereferences NULL at `n == 0`. It's
-  left as-is because training on a held-out task would defeat the eval.
+  it. Only the behavioral (run) number is trusted — currently **19/20** on the robust
+  benchmark and **17/28** on the original held-out one.
+- **Known misses.** `nth_from_end` (held-out two-pointer) dereferences NULL at `n == 0`;
+  `tree_height` reverts to `fmax()` and `palindrome_list` has a comparison bug (both
+  regressed when the robust data was added); `saturating_sub_int` is the one robust miss.
+  Held-out tasks are left as-is because training on them would defeat the eval.
 - **Signature discipline.** Instructions pin an exact signature so outputs are
   testable and the model doesn't drift (the PoC's `bsearch_rec` failure).
 - **Specialization cost.** Fine-tuned to only emit C; it will not chat or do anything
