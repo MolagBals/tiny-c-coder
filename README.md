@@ -38,6 +38,7 @@ is **distillation**:
 .
 ├── README.md
 ├── chat.sh                  # local chat launcher (auto-detects engine + weights)
+├── chat_repl.py             # Ollama-style terminal REPL (streaming) used by chat.sh
 ├── train_qlora.py           # QLoRA SFT trainer (transformers 5.x)
 ├── eval_poc.py              # PoC: held-out generation + compile-only check
 ├── eval_behavioral.py       # PoC: held-out generation + compile AND run vs tests
@@ -140,13 +141,15 @@ The trainer targets **transformers 5.x** (`Trainer(processing_class=...)`, not `
 inference engine (the ik_llama.cpp wheel, a llama.cpp build, or llama.cpp on PATH), run:
 
 ```bash
-./chat.sh            # web chat UI at http://127.0.0.1:8080
-./chat.sh --cli      # or an interactive terminal chat
+./chat.sh            # Ollama-style terminal chat (default)
+./chat.sh --web      # or the browser chat UI at http://127.0.0.1:8080
 ```
 
 It auto-detects the model (`tiny-c-coder-q4_k_m.gguf`, else any `*.gguf` here / in
-`models/` / `out/`) and the engine, then launches `llama-server`'s built-in web UI.
-`--port`, `--ctx`, `--model` and `--engine-bin` override the defaults.
+`models/` / `out/`) and the engine, starts `llama-server`, and drops you into a streaming
+terminal REPL (`>>>` prompt, `/bye` to quit, `/clear` to reset). The terminal chat is the
+default since the model is code-only; `--web` opens the browser UI instead. `--port`,
+`--ctx`, `--model` and `--engine-bin` override the defaults.
 
 **GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-q4_k_m.gguf`
 (~934 MB) or `tiny-c-coder-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. On an RTX 4070
