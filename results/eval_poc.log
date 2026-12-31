@@ -1,0 +1,54 @@
+Loading weights:   0%|          | 0/338 [00:00<?, ?it/s]Loading weights:   5%|▌         | 17/338 [00:00<00:01, 168.08it/s]Loading weights:  34%|███▍      | 116/338 [00:00<00:00, 647.74it/s]Loading weights:  65%|██████▍   | 219/338 [00:00<00:00, 818.74it/s]Loading weights:  96%|█████████▌| 323/338 [00:00<00:00, 905.29it/s]Loading weights: 100%|██████████| 338/338 [00:00<00:00, 815.35it/s]
+Fetching 7 files:   0%|          | 0/7 [00:00<?, ?it/s]Fetching 7 files: 100%|██████████| 7/7 [00:00<00:00, 2072.58it/s]
+Fetching 8 files:   0%|          | 0/8 [00:00<?, ?it/s]Fetching 8 files: 100%|██████████| 8/8 [00:00<00:00, 2173.78it/s]
+Fetching 21 files:   0%|          | 0/21 [00:00<?, ?it/s]Fetching 21 files: 100%|██████████| 21/21 [00:00<00:00, 3051.14it/s]
+/home/andrew/c-llm-train/venv/lib/python3.12/site-packages/triton/knobs.py:504: UserWarning: TRITON_DEFAULT_FP_FUSION is unset: defaulting to FP fusion ENABLED for backward compatibility in Triton 3.9. The default will change to DISABLED in Triton 3.10; set TRITON_DEFAULT_FP_FUSION=1 to keep fusion enabled or =0 to adopt the new default early and silence this warning.
+  warn_once(FP_FUSION_DEFAULT_WARNING)
+[PASS] Write capitalize_first that lowercases nothing but uppercase
+[PASS] Define bsearch_rec, the recursive version of binary search, 
+[PASS] Write is_sorted that returns true if an int array is in non-
+[PASS] Implement count_char that returns how many times the charact
+[PASS] Write factorial that returns n! computed iteratively as an u
+[PASS] Write second_largest that returns the second largest distinc
+[PASS] Write middle that returns a pointer to the middle node of a 
+[PASS] Implement my_strcpy, which copies the null-terminated string
+[PASS] Create remove_duplicates_sorted that removes duplicates from
+[PASS] Implement free_list, which walks a singly linked list and fr
+[PASS] Write insertion_sort that sorts an int array in ascending or
+[PASS] Implement is_power_of_two that returns true if x is a power 
+
+compile pass rate: 12/12
+
+===== SAMPLE =====
+IN: Write capitalize_first that lowercases nothing but uppercases the first character of the string in place.
+OUT:
+void capitalize_first(char *s) {
+    if (s == NULL) {
+        return;
+    }
+    char *p = s;
+    while (*p != '\0') {
+        if (*p >= 'a' && *p <= 'z') {
+            *p -= 32;
+            break;
+        }
+        p++;
+    }
+}
+
+===== SAMPLE =====
+IN: Define bsearch_rec, the recursive version of binary search, returning the index of target in a sorted array or -1.
+OUT:
+int bsearch_rec(const int *a, int n, int target) {
+    if (n <= 0) {
+        return -1;
+    }
+    int mid = n / 2;
+    if (a[mid] == target) {
+        return mid;
+    } else if (target < a[mid]) {
+        return bsearch_rec(a, mid, target);
+    } else {
+        return bsearch_rec(a + mid + 1, n - mid - 1, target);
+    }
+}
