@@ -17,9 +17,16 @@ from behaviors_ext2 import BEHAVIORS as BEHAVIORS_EXT2
 from behaviors_ext3 import BEHAVIORS as BEHAVIORS_EXT3
 from behaviors_eval_ext import BEHAVIORS as BEHAVIORS_EVAL_EXT
 from behaviors_robust import BEHAVIORS as BEHAVIORS_ROBUST
+from behaviors_leet import BEHAVIORS as BEHAVIORS_LEET
+from behaviors_leet2 import BEHAVIORS as BEHAVIORS_LEET2
+from behaviors_leet3 import BEHAVIORS as BEHAVIORS_LEET3
+from behaviors_leet4 import BEHAVIORS as BEHAVIORS_LEET4
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-POOL = BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3 + BEHAVIORS_EVAL_EXT + BEHAVIORS_ROBUST
+POOL = (BEHAVIORS + BEHAVIORS_EXT + BEHAVIORS_EXT2 + BEHAVIORS_EXT3
+        + BEHAVIORS_EVAL_EXT + BEHAVIORS_ROBUST
+        + BEHAVIORS_LEET + BEHAVIORS_LEET2
+        + BEHAVIORS_LEET3 + BEHAVIORS_LEET4)
 
 # Fixed held-out behavioral benchmark — these functions are NEVER trained on.
 # Spread across families so the eval probes generalization within each family.
@@ -34,6 +41,13 @@ EVAL_FNS = {
     "highest_set_bit", "reverse_byte",
     "delete_duplicates_sorted_list", "palindrome_list",
     "is_balanced_tree", "tree_diameter", "is_valid_parens",
+    # problem-solving (LeetCode) holdout benchmark: 10 unseen algorithmic tasks.
+    # Fairness: every held-out category keeps training counterparts, so the eval
+    # measures generalization within a family, not an unseen paradigm. dp is still
+    # trained via house_robber, search via search_insert, greedy via jump_game.
+    "two_sum", "max_subarray", "product_except_self", "my_atoi",
+    "valid_anagram", "roman_to_integer", "integer_to_roman", "add_binary",
+    "climb_stairs", "binary_search",
 }
 
 

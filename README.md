@@ -7,16 +7,17 @@ You describe a function in plain but precise English; the model emits a clean,
 compiling C implementation. It is not a general assistant — it has been fine-tuned
 until generic chatter is gone and the only thing it does is `request -> C`.
 
-> **Status: v4 — robust/defensive-C release, model exported.** Folds 20 hand-written
-> robust-C behaviors (NULL-pointer guards, overflow checked *before* the operation, no
-> post-hoc UB, no invented features) into the behaviorally-gated pool and retrains at
-> **LoRA r=32**. Validated end-to-end on an RTX 4070 Laptop (8 GB). **Robust-pattern
-> benchmark: 19/20**; original 28-task held-out benchmark: **17/28** (compile 24/28), from
-> **384 verified training pairs**, exported to GGUF. Runs at **~183 decode tok/s** on the
-> RTX 4070 via ik_llama.cpp (CUDA).
-> Results: [`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md) ·
-> v1→v3 progression: [`results/full_build_results.md`](results/full_build_results.md) ·
-> PoC history: [`results/poc_results.md`](results/poc_results.md).
+> **Status: v5 — algorithmic problem-solving release, model exported.** Adds 62
+> hand-written, behaviorally-gated LeetCode-style problem-solving behaviors (two-pointer
+> arrays, string parsing, dynamic programming, greedy, binary search incl. search-on-answer,
+> monotonic stacks, matrices, hashing) to the pool and retrains at **LoRA r=32**. Validated
+> end-to-end on an RTX 4070 Laptop (8 GB). **Original 28-task held-out benchmark: 19/28**
+> (best yet); **robust-pattern: 19/20**; **new 10-task algorithmic held-out benchmark: 5/10**
+> (tasks the model never trained on), from **592 verified training pairs**, exported to GGUF.
+> Runs at **~183 decode tok/s** on the RTX 4070 via ik_llama.cpp (CUDA).
+> Results: [`results/v5_problem_solving.md`](results/v5_problem_solving.md) ·
+> v4: [`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md) ·
+> v1→v3 progression: [`results/full_build_results.md`](results/full_build_results.md).
 
 ## Approach: distillation, not pretraining
 
@@ -52,6 +53,10 @@ is **distillation**:
 │   ├── behaviors_ext2.py    # sorting / binary search / more string-math-bit ops
 │   ├── behaviors_ext3.py    # two-pointer / middle / cycle behaviors (fixed the weak spot)
 │   ├── behaviors_robust.py  # 20 robust/defensive-C behaviors (NULL guards, overflow-safe)
+│   ├── behaviors_leet.py    # 14 LeetCode-style problem-solving behaviors (arrays/strings/dp)
+│   ├── behaviors_leet2.py   # 16 more (string/math/bit/dp/greedy)
+│   ├── behaviors_leet3.py   # 16 more (string/parsing focus + dp/greedy/search/stack/matrix/hash)
+│   ├── behaviors_leet4.py   # 16 more (string parsing, LIS/decode DP, binary-search-on-answer)
 │   ├── behaviors_eval_ext.py # 16 extra held-out eval behaviors (benchmark 12 -> 28)
 │   ├── build_full.py        # train/eval split -> full_train.jsonl + full_eval.jsonl
 │   ├── run_eval.py          # reusable behavioral eval for any adapter
@@ -60,8 +65,8 @@ is **distillation**:
 ├── data/
 │   ├── poc_pairs.py / poc_pairs2.py / build_dataset.py   # PoC dataset (hand-built)
 │   ├── poc_train.jsonl / poc_eval.jsonl                  # PoC split
-│   ├── full_train.jsonl     # 384 behaviorally-verified training pairs (v4)
-│   ├── full_eval.jsonl      # 28 held-out eval tasks (instruction + test + reference)
+│   ├── full_train.jsonl     # 592 behaviorally-verified training pairs (v5)
+│   ├── full_eval.jsonl      # 38 held-out eval tasks (28 original + 10 algorithmic)
 │   └── robust_eval.jsonl    # the 20 robust-C behaviors as an eval set (v4 addition)
 └── results/
     ├── poc_results.md               # PoC: loss curve, eval tables, samples
@@ -128,6 +133,29 @@ bug); `list_middle` and `remove_char` were recovered by r=32. Net: a capability 
 skill v3 lacked entirely) at a 2-task cost. Details in
 [`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md).
 
+### v5 — algorithmic problem-solving (the LeetCode pass)
+
+The remaining gap was *problem solving*: the model wrote robust-C utilities but had never
+seen an algorithmic puzzle. 62 hand-written, LeetCode-style behaviors were added to the
+gated pool across four batches — two-pointer arrays, string parsing, dynamic programming,
+greedy, binary search (including search-on-answer), monotonic stacks, matrices and hashing —
+taking the train set **384 -> 592 pairs** (186 behaviors, with 10 algorithmic tasks held out
+as a new benchmark). The compile+run gate again earned its keep, catching a carry bug in a
+`plus_one` reference, a missing `<limits.h>` (`INT_MAX`), and a wrong expected matrix in
+`set_matrix_zeroes` before any of it reached training.
+
+| benchmark | v5 result |
+|---|---|
+| Original 28-task held-out | **19/28** (best yet; v4 was 17/28) |
+| Robust-pattern (20) | 19/20 (unchanged) |
+| **New algorithmic held-out (10 LeetCode tasks)** | **5/10** |
+
+The expansion lifted the original benchmark to its high-water mark and held the robust skill,
+but the algorithmic holdout landed at 5/10. The stubborn misses are the string/parsing-
+conversion family (`my_atoi`, `roman_to_integer`, `integer_to_roman`, `add_binary`): extra
+string examples did not transfer to them, so careful multi-step parsing remains the known
+weak spot. Details in [`results/v5_problem_solving.md`](results/v5_problem_solving.md).
+
 ## Reproduce
 
 Requires a CUDA GPU (tested on RTX 4070 Laptop, 8 GB) and [`uv`](https://github.com/astral-sh/uv).
@@ -169,7 +197,7 @@ terminal REPL (`>>>` prompt, `/bye` to quit, `/clear` to reset). The terminal ch
 default since the model is code-only; `--web` opens the browser UI instead. `--port`,
 `--ctx`, `--model` and `--engine-bin` override the defaults.
 
-**GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-v4-q4_k_m.gguf`
+**GGUF (llama.cpp / Ollama / LM Studio):** the exported `tiny-c-coder-v5-q4_k_m.gguf`
 (~940 MB) or `tiny-c-coder-v5-f16.gguf` (~2.9 GB) run anywhere llama.cpp runs. On an RTX 4070
 Laptop, **ik_llama.cpp (CUDA) decodes at ~183 tok/s** — see
 [`results/v4_benchmark_and_robust.md`](results/v4_benchmark_and_robust.md).
@@ -204,11 +232,13 @@ model = PeftModel.from_pretrained(base, "out/full5-lora")
 
 - **Format != correctness.** Compiling overstates quality every time we've measured
   it. Only the behavioral (run) number is trusted — currently **19/20** on the robust
-  benchmark and **17/28** on the original held-out one.
-- **Known misses.** `nth_from_end` (held-out two-pointer) dereferences NULL at `n == 0`;
-  `tree_height` reverts to `fmax()` and `palindrome_list` has a comparison bug (both
-  regressed when the robust data was added); `saturating_sub_int` is the one robust miss.
-  Held-out tasks are left as-is because training on them would defeat the eval.
+  benchmark, **19/28** on the original held-out one, and **5/10** on the new algorithmic
+  held-out one.
+- **Known misses.** On the algorithmic holdout the string/parsing-conversion tasks
+  (`my_atoi`, `roman_to_integer`, `integer_to_roman`, `add_binary`) are still missed —
+  extra string examples did not transfer to careful multi-step parsing. `saturating_sub_int`
+  is the one robust miss. Held-out tasks are left as-is because training on them would
+  defeat the eval.
 - **Signature discipline.** Instructions pin an exact signature so outputs are
   testable and the model doesn't drift (the PoC's `bsearch_rec` failure).
 - **Specialization cost.** Fine-tuned to only emit C; it will not chat or do anything
